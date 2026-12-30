@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CONFESSIONS — Multiplayer Party Game</title>
+
+  <!-- Fonts: Playfair Display for lounge elegance + Inter for crisp mobile UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+          colors: {
+            obsidian: '#0d0e14',
+            elevated: '#161822',
+            elevatedHover: '#1e2130',
+            gold: '#f5b942',
+            crimson: '#e63950',
+            emerald: '#2ec4b6',
+            ink: '#f8f9fc',
+            muted: '#9ca3af',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #0d0e14;
+      --bg-elevated: #161822;
+      --accent-gold: #f5b942;
+      --accent-crimson: #e63950;
+    }
+
+    html, body {
+      background-color: var(--bg-obsidian);
+      color: #f8f9fc;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+      min-height: 100dvh;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* Subtle late-night lounge ambient glow */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(245, 185, 66, 0.07) 0%, transparent 45%),
+        radial-gradient(circle at 88% 90%, rgba(230, 57, 80, 0.08) 0%, transparent 48%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glass-card {
+      background: rgba(22, 24, 34, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.7);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f5b942 0%, #d99b26 100%);
+      color: #0d0e14;
+      box-shadow: 0 8px 22px -6px rgba(245, 185, 66, 0.4);
+      transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+    }
+    .btn-gold:active:not(:disabled) { transform: scale(0.97); }
+    .btn-gold:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .btn-crimson {
+      background: linear-gradient(135deg, #e63950 0%, #c02338 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 22px -6px rgba(230, 57, 80, 0.45);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .btn-crimson:active:not(:disabled) { transform: scale(0.97); }
+    .btn-crimson:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f8f9fc;
+      transition: background 0.15s ease, transform 0.14s ease;
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); }
+    .btn-ghost:active:not(:disabled) { transform: scale(0.97); }
+
+    /* Tactile 3D Flip Role Card (iOS Safari touch-safe) */
+    .perspective-1000 { perspective: 1000px; }
+    .no-select {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      min-height: 220px;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.is-flipped { transform: rotateY(180deg); }
+    .flip-card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.5rem;
+    }
+    .flip-card-back { transform: rotateY(180deg); }
+
+    /* Urgent Timer Pulse */
+    @keyframes urgentPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(230, 57, 80, 0.5); }
+      50% { box-shadow: 0 0 0 10px rgba(230, 57, 80, 0); }
+    }
+    .timer-urgent {
+      animation: urgentPulse 1.3s infinite;
+      border-color: rgba(230, 57, 80, 0.75) !important;
+      color: #e63950 !important;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.25s ease-out forwards; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="relative flex flex-col items-center justify-start px-4 pt-5 pb-8 sm:py-8">
+
+  <!-- Main Centered Mobile-First Shell -->
+  <div id="app" class="relative z-10 w-full max-w-md mx-auto flex flex-col min-h-[90dvh]">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold/20 to-crimson/20 border border-gold/30 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+            <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-xl tracking-wider font-bold text-ink leading-none">CONFESSIONS</h1>
+          <div class="flex items-center gap-1.5 mt-1">
+            <span id="conn-dot" class="w-2 h-2 rounded-full bg-gold animate-pulse"></span>
+            <span id="conn-label" class="text-[10px] uppercase tracking-[0.18em] text-muted font-semibold">Connecting…</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Room Code Pill (visible when in a room) -->
+      <div id="header-room-badge" class="hidden items-center gap-1.5">
+        <button onclick="copyRoomCode()" title="Tap to copy room code" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-elevated border border-white/15 text-xs font-bold tracking-widest text-gold hover:border-gold/50 transition">
+          <span id="header-room-code">----</span>
+          <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Firebase Permission Error Banner -->
+    <div id="permission-error-banner" class="hidden mb-4 p-4 rounded-2xl bg-crimson/15 border border-crimson/40 text-xs text-ink space-y-1.5">
+      <p class="font-bold text-crimson uppercase tracking-wider">Firebase Permission Denied</p>
+      <p class="text-ink/85 leading-relaxed">
+        Your Realtime Database rules are blocking access. Open Firebase Console → <strong>Realtime Database → Rules</strong> and set <code class="text-gold">rooms</code> read/write to <code class="text-gold">true</code>, then publish.
+      </p>
+    </div>
+
+    <!-- ==================== HOME SCREEN ==================== -->
+    <main id="screen-home" class="flex-1 flex flex-col justify-between gap-5 animate-fade-up">
+      <div class="space-y-4">
+        <!-- Hero Card -->
+        <div class="glass-card rounded-3xl p-6 text-center">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/10 border border-gold/25 text-gold text-[11px] font-semibold uppercase tracking-widest mb-3">
+            100 Contentious Prompts
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-ink leading-snug">
+            Everyone tells the <span class="text-gold">truth</span>.<br/>
+            <span class="text-crimson italic">One of you is lying.</span>
+          </h2>
+          <p class="text-sm text-muted mt-2.5 leading-relaxed">
+            Vote on a spicy topic, argue your case, and figure out who is faking their opinion.
+          </p>
+        </div>
+
+        <!-- Name + Create / Join Card -->
+        <div class="glass-card rounded-3xl p-5 space-y-4">
+          <div>
+            <label for="input-name" class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">Your Name</label>
+            <input
+              id="input-name"
+              type="text"
+              maxlength="18"
+              autocomplete="nickname"
+              placeholder="e.g. Maya, Jordan, Alex…"
+              class="w-full px-4 py-3.5 rounded-2xl bg-obsidian/90 border border-white/10 text-ink placeholder-muted/40 focus:outline-none focus:border-gold/60 transition text-base"
+            />
+          </div>
+
+          <button id="btn-create-room" onclick="handleCreateRoom()" class="btn-gold w-full py-3.5 rounded-2xl font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Create Room
+          </button>
+
+          <div class="relative flex items-center py-0.5">
+            <div class="flex-grow border-t border-white/10"></div>
+            <span class="flex-shrink mx-3 text-[11px] uppercase tracking-widest text-muted">or join a room</span>
+            <div class="flex-grow border-t border-white/10"></div>
+          </div>
+
+          <div class="flex gap-2.5">
+            <input
+              id="input-room-code"
+              type="text"
+              maxlength="4"
+              placeholder="CODE"
+              class="w-28 px-3 py-3.5 rounded-2xl bg-obsidian/90 border border-white/10 text-ink text-center font-bold tracking-[0.25em] uppercase placeholder-muted/35 focus:outline-none focus:border-gold/60 transition text-base"
+            />
+            <button id="btn-join-room" onclick="handleJoinRoom()" class="btn-ghost flex-1 py-3.5 rounded-2xl font-bold text-sm uppercase tracking-wider">
+              Join Room
+            </button>
+          </div>
+        </div>
+
+        <!-- Browse 100 Prompts -->
+        <button onclick="openDeckModal()" class="w-full py-3.5 px-4 rounded-2xl glass-card flex items-center justify-between text-sm text-ink/90 hover:border-gold/35 transition">
+          <span class="flex items-center gap-2.5 font-semibold">
+            <svg class="w-4 h-4 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="4" width="16" height="16" rx="2" />
+              <path d="M8 9h8M8 13h8M8 17h5" />
+            </svg>
+            Browse 100 Prompts
+          </span>
+          <svg class="w-4 h-4 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <footer class="text-center pt-3">
+        <p class="text-[11px] text-muted/50">Live Multiplayer · Powered by Firebase</p>
+      </footer>
+    </main>
+
+    <!-- ==================== LOBBY PHASE ==================== -->
+    <main id="screen-lobby" class="hidden flex-1 flex flex-col gap-4 animate-fade-up">
+      <!-- Room Code & Invite Share Card -->
+      <div class="glass-card rounded-3xl p-5 text-center">
+        <p class="text-[11px] uppercase tracking-[0.22em] text-muted">Room Code</p>
+        <button onclick="copyRoomCode()" class="font-serif text-4xl font-bold tracking-[0.28em] text-gold my-1.5 hover:opacity-85 transition">
+          <span id="lobby-room-code">----</span>
+        </button>
+        <div class="flex gap-2 justify-center mt-3">
+          <button onclick="handleShareInvite()" class="btn-gold px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            Copy Invite Link
+          </button>
+          <button onclick="copyRoomCode()" class="btn-ghost px-3.5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider">
+            Copy Code
+          </button>
+        </div>
+      </div>
+
+      <!-- Players List -->
+      <div class="glass-card rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-widest text-muted">
+            Players (<span id="lobby-player-count">0</span>)
+          </h3>
+          <button id="btn-add-bot" onclick="handleAddTestBot()" class="hidden px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-muted hover:text-gold hover:border-gold/30 text-[11px] font-semibold transition">
+            + Add Test Bot
+          </button>
+        </div>
+        <div id="lobby-players-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Host Controls -->
+      <div class="glass-card rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-widest text-muted">Game Settings</h3>
+          <span id="settings-readonly-badge" class="hidden text-[11px] text-muted/70 italic">Host controls</span>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-ink/90">Voting topics</span>
+          <div class="flex gap-1 bg-obsidian/80 p-1 rounded-xl border border-white/5">
+            <button data-setting-choices="3" onclick="updateRoomSetting('choicesPerRound', 3)" class="setting-btn-choices px-3.5 py-1.5 rounded-lg text-xs font-bold transition">3</button>
+            <button data-setting-choices="4" onclick="updateRoomSetting('choicesPerRound', 4)" class="setting-btn-choices px-3.5 py-1.5 rounded-lg text-xs font-bold transition">4</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-ink/90">Discussion timer</span>
+          <div class="flex gap-1 bg-obsidian/80 p-1 rounded-xl border border-white/5">
+            <button data-setting-timer="0" onclick="updateRoomSetting('timerMinutes', 0)" class="setting-btn-timer px-2.5 py-1.5 rounded-lg text-xs font-bold transition">Off</button>
+            <button data-setting-timer="3" onclick="updateRoomSetting('timerMinutes', 3)" class="setting-btn-timer px-2.5 py-1.5 rounded-lg text-xs font-bold transition">3m</button>
+            <button data-setting-timer="5" onclick="updateRoomSetting('timerMinutes', 5)" class="setting-btn-timer px-2.5 py-1.5 rounded-lg text-xs font-bold transition">5m</button>
+            <button data-setting-timer="7" onclick="updateRoomSetting('timerMinutes', 7)" class="setting-btn-timer px-2.5 py-1.5 rounded-lg text-xs font-bold transition">7m</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lobby Footer Actions -->
+      <div class="space-y-2.5 mt-auto pt-1">
+        <button id="btn-start-game" onclick="handleStartGame()" class="hidden btn-gold w-full py-4 rounded-2xl font-bold text-sm uppercase tracking-wider">
+          Start Game
+        </button>
+        <p id="lobby-waiting-msg" class="hidden text-center text-sm text-muted py-3.5 glass-card rounded-2xl">
+          Waiting for the host to start…
+        </p>
+
+        <div class="flex gap-2.5">
+          <button onclick="openDeckModal()" class="btn-ghost flex-1 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider">
+            Deck (<span id="lobby-deck-left">100</span> left)
+          </button>
+          <button onclick="handleLeaveRoom()" class="btn-ghost px-5 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider text-crimson border-crimson/25 hover:bg-crimson/10">
+            Leave Room
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== PHASE 1: TOPIC VOTING ==================== -->
+    <main id="screen-voting" class="hidden flex-1 flex flex-col gap-4 animate-fade-up">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] uppercase tracking-[0.2em] text-gold font-bold">Round <span class="round-num">1</span> · Phase 1</span>
+          <h2 class="font-serif text-2xl font-bold text-ink">Vote on a Topic</h2>
+        </div>
+        <span id="voting-progress-text" class="text-xs font-bold text-gold">0 / 0 voted</span>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-1.5 bg-elevated rounded-full overflow-hidden">
+        <div id="voting-progress-bar" class="h-full bg-gradient-to-r from-gold to-amber-300 transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <div id="voting-spectator-banner" class="hidden px-4 py-2.5 rounded-2xl bg-elevated border border-white/10 text-xs text-muted text-center">
+        You joined mid-round as a spectator — you'll play next round!
+      </div>
+
+      <!-- Candidate Prompts -->
+      <div id="voting-cards-container" class="space-y-3 flex-1"></div>
+
+      <!-- Host Controls -->
+      <div id="voting-host-controls" class="hidden flex gap-2.5 pt-1">
+        <button onclick="handleRerollTopics()" class="btn-ghost px-4 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-wider">
+          Reroll Topics
+        </button>
+        <button id="btn-lock-winner" onclick="handleLockTopicNow()" class="btn-gold flex-1 py-3.5 rounded-2xl font-bold text-sm uppercase tracking-wider">
+          Lock Winner
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== PHASE 2: SECRET ROLE & DEBATE ==================== -->
+    <main id="screen-discussion" class="hidden flex-1 flex flex-col gap-4 animate-fade-up">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] uppercase tracking-[0.2em] text-gold font-bold">Round <span class="round-num">1</span> · Debate</span>
+          <h2 class="font-serif text-xl font-bold text-ink">Make Your Case</h2>
+        </div>
+        <!-- Synced Timer Pill -->
+        <div id="discussion-timer-wrapper" class="hidden flex items-center gap-1.5">
+          <div id="discussion-timer-box" class="px-3.5 py-1.5 rounded-full bg-elevated border border-white/15 font-mono text-sm font-bold text-ink">
+            03:00
+          </div>
+          <div id="timer-host-btns" class="hidden flex items-center gap-1">
+            <button id="btn-timer-toggle" onclick="handleToggleTimer()" title="Play/Pause timer" class="w-8 h-8 rounded-full bg-elevated border border-white/10 flex items-center justify-center text-gold hover:border-gold/40 text-xs font-bold">⏸</button>
+            <button onclick="handleResetTimer()" title="Reset timer" class="w-8 h-8 rounded-full bg-elevated border border-white/10 flex items-center justify-center text-muted hover:text-ink text-xs font-bold">↺</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Winning Prompt Card -->
+      <div class="glass-card rounded-3xl p-5 border-gold/30">
+        <span id="discussion-category" class="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-gold/15 text-gold mb-2.5">
+          Category
+        </span>
+        <p id="discussion-question" class="font-serif text-xl sm:text-2xl font-semibold text-ink leading-snug">
+          Loading prompt…
+        </p>
+      </div>
+
+      <!-- Interactive 3D Flip Role Card -->
+      <div id="role-card-wrapper" class="perspective-1000 no-select">
+        <div id="role-card-inner" class="flip-card-inner cursor-pointer no-select"
+             onpointerdown="startPeek(event)"
+             onpointerup="endPeek(event)"
+             onpointerleave="endPeek(event)"
+             onpointercancel="endPeek(event)"
+             oncontextmenu="return false;">
+
+          <!-- Front Privacy Cover -->
+          <div class="flip-card-face glass-card p-6 flex flex-col items-center justify-center text-center border-white/15">
+            <div class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+              <svg class="w-6 h-6 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </div>
+            <p class="font-serif text-lg font-bold text-ink tracking-wide">HOLD TO PEEK</p>
+            <p class="text-xs text-muted mt-1">Keep your screen angled away from friends</p>
+          </div>
+
+          <!-- Back Revealed Role -->
+          <div id="role-card-back" class="flip-card-face flip-card-back p-6 flex flex-col items-center justify-center text-center border-2">
+            <span id="role-badge" class="text-[11px] font-bold uppercase tracking-[0.25em] px-3 py-1 rounded-full mb-2">ROLE</span>
+            <h3 id="role-title" class="font-serif text-2xl font-bold mb-2">TRUTH</h3>
+            <p id="role-desc" class="text-sm leading-relaxed opacity-90"></p>
+          </div>
+        </div>
+
+        <!-- Accessibility Toggle Switch -->
+        <div class="flex justify-center mt-2.5">
+          <button onclick="togglePeekLock()" class="text-xs font-semibold text-muted hover:text-ink transition px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">
+            <span id="toggle-peek-label">Tap to toggle card open</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="discussion-spectator-note" class="hidden glass-card rounded-2xl p-4 text-center text-sm text-muted">
+        You are spectating this round. Listen closely and see if you can spot the Liar!
+      </div>
+
+      <!-- Host Proceed Button -->
+      <div id="discussion-host-controls" class="hidden mt-auto pt-2">
+        <button onclick="handleStartAccusations()" class="btn-crimson w-full py-3.5 rounded-2xl font-bold text-sm uppercase tracking-wider">
+          Proceed to Accusations
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== PHASE 3: ACCUSE THE LIAR ==================== -->
+    <main id="screen-accuse" class="hidden flex-1 flex flex-col gap-4 animate-fade-up">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] uppercase tracking-[0.2em] text-crimson font-bold">Round <span class="round-num">1</span> · Accuse</span>
+          <h2 class="font-serif text-2xl font-bold text-ink">Who is the Liar?</h2>
+        </div>
+        <span id="accuse-progress-text" class="text-xs font-bold text-crimson">0 / 0 voted</span>
+      </div>
+
+      <!-- Reference Prompt -->
+      <div class="px-4 py-3 rounded-2xl bg-elevated/80 border border-white/5 text-xs text-muted leading-relaxed">
+        <span class="text-gold font-bold uppercase tracking-wider mr-1">Topic:</span>
+        <span id="accuse-question-ref" class="text-ink/85"></span>
+      </div>
+
+      <!-- Other Players List -->
+      <div id="accuse-players-container" class="space-y-2.5 flex-1"></div>
+
+      <!-- Lock In & Host Reveal -->
+      <div class="space-y-2.5 pt-1">
+        <button id="btn-lock-accusation" onclick="handleLockAccusation()" disabled class="btn-crimson w-full py-3.5 rounded-2xl font-bold text-sm uppercase tracking-wider">
+          Lock In Accusation
+        </button>
+        <div id="accuse-host-controls" class="hidden">
+          <button onclick="handleRevealNow()" class="btn-ghost w-full py-3 rounded-2xl text-xs font-bold uppercase tracking-wider text-gold border-gold/30 hover:bg-gold/10">
+            Reveal Now
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== PHASE 4: REVEAL & LEADERBOARD ==================== -->
+    <main id="screen-reveal" class="hidden flex-1 flex flex-col gap-4 animate-fade-up">
+      <!-- Dramatic Liar Reveal -->
+      <div class="rounded-3xl p-6 text-center bg-gradient-to-b from-crimson/25 to-elevated border border-crimson/50 shadow-xl">
+        <span class="text-[11px] uppercase tracking-[0.28em] text-crimson font-bold">The Liar Was</span>
+        <h2 id="reveal-liar-name" class="font-serif text-3xl sm:text-4xl font-bold text-ink mt-1.5">Player</h2>
+        <p id="reveal-outcome-summary" class="text-sm text-ink/85 mt-2"></p>
+      </div>
+
+      <!-- Accusation Breakdown -->
+      <div class="glass-card rounded-3xl p-5">
+        <h3 class="text-xs font-bold uppercase tracking-widest text-muted mb-3">Accusation Breakdown</h3>
+        <div id="reveal-accusations-list" class="space-y-2 text-sm"></div>
+      </div>
+
+      <!-- Live Leaderboard -->
+      <div class="glass-card rounded-3xl p-5">
+        <h3 class="text-xs font-bold uppercase tracking-widest text-muted mb-3">Leaderboard</h3>
+        <div id="reveal-leaderboard-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Host Next Round / Reset Deck / Lobby -->
+      <div id="reveal-host-controls" class="hidden space-y-2.5 pt-1 mt-auto">
+        <button id="btn-next-round" onclick="handleNextRound()" class="btn-gold w-full py-3.5 rounded-2xl font-bold text-sm uppercase tracking-wider">
+          Next Round
+        </button>
+        <div class="flex gap-2.5">
+          <button onclick="handleResetDeck()" class="btn-ghost flex-1 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider">
+            Reset Deck
+          </button>
+          <button onclick="handleBackToLobby()" class="btn-ghost flex-1 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider">
+            Back to Lobby
+          </button>
+        </div>
+      </div>
+      <p id="reveal-waiting-msg" class="hidden text-center text-xs text-muted py-3">
+        Waiting for the host to start the next round…
+      </p>
+    </main>
+
+  </div>
+
+  <!-- ==================== BROWSE 100 PROMPTS MODAL ==================== -->
+  <div id="modal-deck" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-lg bg-elevated border border-white/10 rounded-t-3xl sm:rounded-3xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="font-serif text-xl font-bold text-ink">100 Conversation Starters</h3>
+          <p id="deck-modal-subtitle" class="text-xs text-muted mt-0.5">Browse by category or search</p>
+        </div>
+        <button onclick="closeDeckModal()" class="w-9 h-9 rounded-full bg-white/5 flex items-center justify-center text-muted hover:text-ink">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-5 pt-3 pb-2">
+        <input
+          id="deck-search-input"
+          type="text"
+          oninput="renderDeckModal()"
+          placeholder="Search prompts…"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/10 text-sm text-ink placeholder-muted/40 focus:outline-none focus:border-gold/60"
+        />
+      </div>
+
+      <div id="deck-category-pills" class="px-5 py-2 border-b border-white/5 flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+
+      <div id="deck-list-container" class="p-5 overflow-y-auto space-y-2.5 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-elevated border border-gold/40 text-ink text-sm font-medium shadow-2xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2 text-center max-w-[90vw]">
+    Message
+  </div>
+
+  <!-- ==================== FIREBASE & GAME LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      get,
+      update,
+      onValue,
+      remove,
+      onDisconnect
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // =========================================================================
+    // 1. LIVE FIREBASE CONFIGURATION
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDTwlBo8e70PvEaAaM4n7liiAKImBTDdDY",
+      authDomain: "confessions-game.firebaseapp.com",
+      databaseURL: "https://confessions-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "confessions-game",
+      storageBucket: "confessions-game.firebasestorage.app",
+      messagingSenderId: "99914384581",
+      appId: "1:99914384581:web:2531822fd5fbb9dbcddcac",
+      measurementId: "G-GY5B6R5HFQ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // =========================================================================
+    // 2. EXACTLY 100 CONTENTIOUS CONVERSATION STARTERS
+    // =========================================================================
+    const QUESTIONS_DECK = [
+      // 1. Morality & Ethics (15)
+      { id: 1, category: "Morality & Ethics", text: "Is it ever morally okay to cheat on a partner if you know they will never find out?" },
+      { id: 2, category: "Morality & Ethics", text: "Should people need to pass a test before they are allowed to have children?" },
+      { id: 3, category: "Morality & Ethics", text: "Are most people fundamentally selfish, or fundamentally good?" },
+      { id: 4, category: "Morality & Ethics", text: "Is it ethical to steal food from a giant corporation if you are genuinely starving?" },
+      { id: 5, category: "Morality & Ethics", text: "Should you always tell the police if a close family member commits a serious crime?" },
+      { id: 6, category: "Morality & Ethics", text: "Is eating meat going to be viewed as a moral atrocity 100 years from now?" },
+      { id: 7, category: "Morality & Ethics", text: "Does intent matter more than impact when someone hurts another person?" },
+      { id: 8, category: "Morality & Ethics", text: "Is it ever justified to lie to a dying person to give them peace of mind?" },
+      { id: 9, category: "Morality & Ethics", text: "Should wealthy nations be legally obligated to take in climate refugees?" },
+      { id: 10, category: "Morality & Ethics", text: "Is cancel culture a form of accountability or just modern mob justice?" },
+      { id: 11, category: "Morality & Ethics", text: "If you find a wallet with $500 cash and an ID, is keeping the cash ever forgivable?" },
+      { id: 12, category: "Morality & Ethics", text: "Should convicted violent criminals ever be allowed to vote?" },
+      { id: 13, category: "Morality & Ethics", text: "Is it morally wrong to bring a child into a world facing severe climate change?" },
+      { id: 14, category: "Morality & Ethics", text: "Can a truly selfless act actually exist, or do we always do good to feel good?" },
+      { id: 15, category: "Morality & Ethics", text: "Should you separate the art from the artist when the artist is a terrible person?" },
+
+      // 2. Relationships & Loyalty (15)
+      { id: 16, category: "Relationships & Loyalty", text: "Is it better to be brutally honest or kindly dishonest in a relationship?" },
+      { id: 17, category: "Relationships & Loyalty", text: "Can a straight man and a straight woman ever be 100% platonic best friends?" },
+      { id: 18, category: "Relationships & Loyalty", text: "Should couples have full access to each other's phones and passwords?" },
+      { id: 19, category: "Relationships & Loyalty", text: "Is emotional cheating worse than physical cheating?" },
+      { id: 20, category: "Relationships & Loyalty", text: "If your best friend was cheating on their partner, would you tell their partner?" },
+      { id: 21, category: "Relationships & Loyalty", text: "Is staying friends with an ex a sign of maturity or a massive red flag?" },
+      { id: 22, category: "Relationships & Loyalty", text: "Should you stay in an unhappy marriage 'for the kids'?" },
+      { id: 23, category: "Relationships & Loyalty", text: "Is it okay to date your friend's ex if they broke up years ago?" },
+      { id: 24, category: "Relationships & Loyalty", text: "Do opposites really attract, or do similar people actually last longer?" },
+      { id: 25, category: "Relationships & Loyalty", text: "Is marriage an outdated institution that no longer fits modern life?" },
+      { id: 26, category: "Relationships & Loyalty", text: "Should you ever forgive a partner who cheated on you once?" },
+      { id: 27, category: "Relationships & Loyalty", text: "Is it fair to judge someone based on their past dating history?" },
+      { id: 28, category: "Relationships & Loyalty", text: "Should you always defend your partner in public even when you know they are wrong?" },
+      { id: 29, category: "Relationships & Loyalty", text: "Is ghosting someone after a few dates acceptable, or always cowardly?" },
+      { id: 30, category: "Relationships & Loyalty", text: "Can a long-distance relationship actually survive without an immediate end date?" },
+
+      // 3. Social Rules (14)
+      { id: 31, category: "Social Rules", text: "Should tipping culture be completely abolished?" },
+      { id: 32, category: "Social Rules", text: "Is it acceptable to recline your seat all the way back on a crowded flight?" },
+      { id: 33, category: "Social Rules", text: "Should children be banned from fine-dining restaurants and late-night flights?" },
+      { id: 34, category: "Social Rules", text: "Is it rude to show up to a house party empty-handed?" },
+      { id: 35, category: "Social Rules", text: "Should you always split the dinner bill evenly, even if one person ordered way more?" },
+      { id: 36, category: "Social Rules", text: "Is it okay to cancel plans at the last minute just because you don't feel like going?" },
+      { id: 37, category: "Social Rules", text: "Should people who don't return their shopping carts be publicly shamed?" },
+      { id: 38, category: "Social Rules", text: "Is it rude to wear headphones when you're walking around a store or ordering coffee?" },
+      { id: 39, category: "Social Rules", text: "Should you tell someone they have bad breath or food in their teeth if you barely know them?" },
+      { id: 40, category: "Social Rules", text: "Is small talk a necessary social glue or a complete waste of human breath?" },
+      { id: 41, category: "Social Rules", text: "Should wedding guests be expected to pay for their own flights and hotels for destination weddings?" },
+      { id: 42, category: "Social Rules", text: "Is it ever okay to discipline someone else's misbehaving child in public?" },
+      { id: 43, category: "Social Rules", text: "Should you be obligated to attend family gatherings if you genuinely dislike your relatives?" },
+      { id: 44, category: "Social Rules", text: "Is leaving someone on 'read' disrespectful, or are people just too entitled to instant replies?" },
+
+      // 4. Tech & AI (14)
+      { id: 45, category: "Tech & AI", text: "Is privacy already dead, and should we just stop pretending to care?" },
+      { id: 46, category: "Tech & AI", text: "Should social media be banned for anyone under the age of 16?" },
+      { id: 47, category: "Tech & AI", text: "Will artificial intelligence ultimately save humanity or destroy it?" },
+      { id: 48, category: "Tech & AI", text: "Is AI-generated art real art?" },
+      { id: 49, category: "Tech & AI", text: "Should self-driving cars be programmed to prioritize the passenger's life over a pedestrian's?" },
+      { id: 50, category: "Tech & AI", text: "Has the smartphone made human beings measurably less happy?" },
+      { id: 51, category: "Tech & AI", text: "Should governments be allowed to ban end-to-end encryption to catch criminals?" },
+      { id: 52, category: "Tech & AI", text: "Would you let an AI surgeon operate on you if it had a 10% higher success rate than a human?" },
+      { id: 53, category: "Tech & AI", text: "Is dating someone via an AI companion app pathetic or just the future of human connection?" },
+      { id: 54, category: "Tech & AI", text: "Should tech companies be held legally responsible for the mental health crisis among teens?" },
+      { id: 55, category: "Tech & AI", text: "Would you upload your consciousness to a computer to live forever if you could?" },
+      { id: 56, category: "Tech & AI", text: "Is remote work actually better for society, or is it making everyone isolated and lonely?" },
+      { id: 57, category: "Tech & AI", text: "Should parents be allowed to track their teenagers' exact GPS location 24/7?" },
+      { id: 58, category: "Tech & AI", text: "Is it ethical to genetically edit human embryos to eliminate diseases—or boost intelligence?" },
+
+      // 5. Money & Ambition (14)
+      { id: 59, category: "Money & Ambition", text: "Should billionaires be legally allowed to exist?" },
+      { id: 60, category: "Money & Ambition", text: "Does money actually buy happiness?" },
+      { id: 61, category: "Money & Ambition", text: "Is a university degree mostly a scam for the majority of people today?" },
+      { id: 62, category: "Money & Ambition", text: "Should inheritance be taxed at 90% so everyone starts on a level playing field?" },
+      { id: 63, category: "Money & Ambition", text: "Is 'hustle culture' inspiring or just toxic exploitation disguised as motivation?" },
+      { id: 64, category: "Money & Ambition", text: "Should everyone receive a Universal Basic Income, even if they choose not to work?" },
+      { id: 65, category: "Money & Ambition", text: "Is it better to love a low-paying job or hate a high-paying job?" },
+      { id: 66, category: "Money & Ambition", text: "Should landlords be allowed to own more than two residential properties?" },
+      { id: 67, category: "Money & Ambition", text: "Is it okay to ask your coworkers how much money they make?" },
+      { id: 68, category: "Money & Ambition", text: "Are influencers overpaid for contributing nothing, or are they just smart businesspeople?" },
+      { id: 69, category: "Money & Ambition", text: "Should the standard workweek be reduced to four days with no cut in pay?" },
+      { id: 70, category: "Money & Ambition", text: "Is extreme wealth mostly the result of hard work, or mostly the result of luck?" },
+      { id: 71, category: "Money & Ambition", text: "Should you ever lend a large sum of money to a close friend?" },
+      { id: 72, category: "Money & Ambition", text: "Is buying luxury designer brands a sign of success or a sign of insecurity?" },
+
+      // 6. Hypotheticals (14)
+      { id: 73, category: "Hypotheticals", text: "If you could know the exact date of your death, would you look?" },
+      { id: 74, category: "Hypotheticals", text: "Would you take $10 million if it meant you could never speak to your current best friend again?" },
+      { id: 75, category: "Hypotheticals", text: "If you could press a button to erase one painful memory forever, would you press it?" },
+      { id: 76, category: "Hypotheticals", text: "Would you rather live in a blissful simulation or a harsh, painful reality?" },
+      { id: 77, category: "Hypotheticals", text: "If you could read everyone's unfiltered thoughts about you, would you want that power?" },
+      { id: 78, category: "Hypotheticals", text: "Would you take a pill that makes you 50% smarter if it took 10 years off your life?" },
+      { id: 79, category: "Hypotheticals", text: "If you were guaranteed to get away with it, would you rob a corrupt billionaire?" },
+      { id: 80, category: "Hypotheticals", text: "Would you sacrifice your own life to save five complete strangers?" },
+      { id: 81, category: "Hypotheticals", text: "If you could restart your life at age 10 with all your current memories, would you do it?" },
+      { id: 82, category: "Hypotheticals", text: "Would you rather be famous and disliked, or completely forgotten and deeply loved by three people?" },
+      { id: 83, category: "Hypotheticals", text: "If aliens offered you a one-way ticket to explore the galaxy, would you leave Earth behind?" },
+      { id: 84, category: "Hypotheticals", text: "Would you give up the internet forever in exchange for $5 million?" },
+      { id: 85, category: "Hypotheticals", text: "If you could know the absolute truth to one mystery—including whether an afterlife exists—would you want to know?" },
+      { id: 86, category: "Hypotheticals", text: "Would you rather always have to say everything you're thinking, or never be able to speak again?" },
+
+      // 7. Everyday Hot Takes (14)
+      { id: 87, category: "Everyday Hot Takes", text: "Are dogs objectively better pets than cats?" },
+      { id: 88, category: "Everyday Hot Takes", text: "Is astrology harmless fun or a genuinely annoying way to excuse bad behavior?" },
+      { id: 89, category: "Everyday Hot Takes", text: "Does pineapple actually belong on pizza?" },
+      { id: 90, category: "Everyday Hot Takes", text: "Are morning people secretly just smug, or is waking up early genuinely superior?" },
+      { id: 91, category: "Everyday Hot Takes", text: "Is going to the movies alone completely normal or slightly sad?" },
+      { id: 92, category: "Everyday Hot Takes", text: "Should people who talk on speakerphone in public be fined?" },
+      { id: 93, category: "Everyday Hot Takes", text: "Is coffee a personality trait that has gone way too far?" },
+      { id: 94, category: "Everyday Hot Takes", text: "Are zoos cruel prisons or essential conservation centers?" },
+      { id: 95, category: "Everyday Hot Takes", text: "Is it better to live in a massive bustling city or a quiet small town?" },
+      { id: 96, category: "Everyday Hot Takes", text: "Should adults be judged for still sleeping with a stuffed animal?" },
+      { id: 97, category: "Everyday Hot Takes", text: "Is traveling overrated and mostly just an expensive way to post on social media?" },
+      { id: 98, category: "Everyday Hot Takes", text: "Are hot showers at night objectively more hygienic than morning showers?" },
+      { id: 99, category: "Everyday Hot Takes", text: "Is true crime entertainment disrespectful to real-life victims?" },
+      { id: 100, category: "Everyday Hot Takes", text: "Should people be allowed to bring their dogs into grocery stores and cafes?" }
+    ];
+
+    // =========================================================================
+    // 3. STATE & CONNECTION MONITOR
+    // =========================================================================
+    function getOrCreatePlayerId() {
+      let id = localStorage.getItem('confessions_player_id');
+      if (!id) {
+        id = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('confessions_player_id', id);
+      }
+      return id;
+    }
+
+    const playerId = getOrCreatePlayerId();
+    let currentRoomCode = null;
+    let currentRoomData = null;
+    let roomUnsubscribe = null;
+    let timerInterval = null;
+    let isPeekLocked = false;
+    let selectedAccusationDraft = null;
+    let activeDeckFilter = 'All';
+
+    // Monitor live Firebase connection status via .info/connected
+    onValue(ref(db, '.info/connected'), (snap) => {
+      const connected = snap.val() === true;
+      const dot = document.getElementById('conn-dot');
+      const label = document.getElementById('conn-label');
+      if (connected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald';
+        label.textContent = 'Live';
+        // Re-register presence if currently in a room
+        if (currentRoomCode) {
+          const onlineRef = ref(db, `rooms/${currentRoomCode}/players/${playerId}/online`);
+          set(onlineRef, true).catch(() => {});
+          onDisconnect(onlineRef).set(false).catch(() => {});
+        }
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-gold animate-pulse';
+        label.textContent = 'Reconnecting…';
+      }
+    });
+
+    function handleFirebaseError(err, fallbackMsg) {
+      console.error("Firebase error:", err);
+      const code = err?.code || '';
+      const msg = (err?.message || '').toUpperCase();
+      if (code.includes('PERMISSION_DENIED') || msg.includes('PERMISSION_DENIED')) {
+        document.getElementById('permission-error-banner').classList.remove('hidden');
+        showToast("Database permission denied. Check Firebase Rules.");
+      } else if (fallbackMsg) {
+        showToast(fallbackMsg);
+      }
+    }
+
+    // =========================================================================
+    // 4. UI HELPERS & CLIPBOARD / SHARE
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast(text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    window.copyRoomCode = function() {
+      if (!currentRoomCode) return;
+      copyTextFallback(currentRoomCode, `Room code ${currentRoomCode} copied!`);
+    };
+
+    window.handleShareInvite = async function() {
+      if (!currentRoomCode) return;
+      const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Join my CONFESSIONS game!',
+            text: `Join room ${currentRoomCode} in CONFESSIONS:`,
+            url: inviteUrl
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      copyTextFallback(inviteUrl, "Invite link copied! Text it to your friends.");
+    };
+
+    function showScreen(name) {
+      ['home', 'lobby', 'voting', 'discussion', 'accuse', 'reveal'].forEach(s => {
+        document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+      });
+      const badge = document.getElementById('header-room-badge');
+      badge.classList.toggle('hidden', name === 'home');
+      badge.classList.toggle('flex', name !== 'home');
+    }
+
+    function generateRoomCode() {
+      // Exclude I, O, 0, 1 for unambiguous reading
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str ?? '';
+      return div.innerHTML;
+    }
+
+    function getInitials(name) {
+      return (name || '?').trim().slice(0, 2).toUpperCase();
+    }
+
+    // =========================================================================
+    // 5. ROOM CREATION, JOINING & REAL-TIME SUBSCRIPTION
+    // =========================================================================
+    window.handleCreateRoom = async function() {
+      const name = document.getElementById('input-name').value.trim();
+      if (!name) {
+        showToast("Please enter your name first.");
+        document.getElementById('input-name').focus();
+        return;
+      }
+      localStorage.setItem('confessions_player_name', name);
+
+      const btn = document.getElementById('btn-create-room');
+      btn.disabled = true;
+
+      try {
+        let code = generateRoomCode();
+        let attempts = 0;
+        while ((await get(ref(db, `rooms/${code}`))).exists() && attempts < 8) {
+          code = generateRoomCode();
+          attempts++;
+        }
+
+        const newRoom = {
+          roomCode: code,
+          hostId: playerId,
+          phase: 'lobby',
+          roundNumber: 0,
+          settings: {
+            choicesPerRound: 4,
+            timerMinutes: 3
+          },
+          players: {
+            [playerId]: {
+              id: playerId,
+              name,
+              score: 0,
+              online: true,
+              isBot: false,
+              isSpectator: false,
+              joinedAt: Date.now()
+            }
+          },
+          usedIds: [],
+          lastLiarId: null,
+          round: null,
+          createdAt: Date.now()
+        };
+
+        await set(ref(db, `rooms/${code}`), newRoom);
+        document.getElementById('permission-error-banner').classList.add('hidden');
+        subscribeToRoom(code);
+      } catch (err) {
+        handleFirebaseError(err, "Could not create room. Please try again.");
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.handleJoinRoom = async function() {
+      const name = document.getElementById('input-name').value.trim();
+      const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (!name) {
+        showToast("Please enter your name first.");
+        document.getElementById('input-name').focus();
+        return;
+      }
+      if (code.length !== 4) {
+        showToast("Enter a valid 4-letter room code.");
+        document.getElementById('input-room-code').focus();
+        return;
+      }
+      localStorage.setItem('confessions_player_name', name);
+
+      const btn = document.getElementById('btn-join-room');
+      btn.disabled = true;
+
+      try {
+        const snap = await get(ref(db, `rooms/${code}`));
+        if (!snap.exists()) {
+          showToast(`Room "${code}" not found.`);
+          return;
+        }
+        const data = snap.val();
+        const players = data.players || {};
+        const alreadyIn = Boolean(players[playerId]);
+        const isMidGame = data.phase !== 'lobby';
+
+        if (!alreadyIn) {
+          await update(ref(db, `rooms/${code}`), {
+            [`players/${playerId}`]: {
+              id: playerId,
+              name,
+              score: 0,
+              online: true,
+              isBot: false,
+              isSpectator: isMidGame,
+              joinedAt: Date.now()
+            }
+          });
+        } else {
+          await update(ref(db, `rooms/${code}`), {
+            [`players/${playerId}/online`]: true,
+            [`players/${playerId}/name`]: name
+          });
+        }
+
+        document.getElementById('permission-error-banner').classList.add('hidden');
+        subscribeToRoom(code);
+      } catch (err) {
+        handleFirebaseError(err, "Could not join room.");
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    function subscribeToRoom(code) {
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      currentRoomCode = code;
+      localStorage.setItem('confessions_room_code', code);
+      document.getElementById('header-room-code').textContent = code;
+      document.getElementById('lobby-room-code').textContent = code;
+
+      // Presence tracking
+      const onlineRef = ref(db, `rooms/${code}/players/${playerId}/online`);
+      set(onlineRef, true).catch(() => {});
+      onDisconnect(onlineRef).set(false).catch(() => {});
+
+      roomUnsubscribe = onValue(
+        ref(db, `rooms/${code}`),
+        (snapshot) => {
+          if (!snapshot.exists()) {
+            exitRoomLocally("This room was closed.");
+            return;
+          }
+          const data = snapshot.val();
+          if (!data.players || !data.players[playerId]) {
+            exitRoomLocally("You were removed from the room.");
+            return;
+          }
+          currentRoomData = data;
+          renderRoomState(data);
+        },
+        (err) => {
+          handleFirebaseError(err, "Connection to room lost.");
+        }
+      );
+    }
+
+    function exitRoomLocally(msg) {
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      clearInterval(timerInterval);
+      currentRoomCode = null;
+      currentRoomData = null;
+      localStorage.removeItem('confessions_room_code');
+      showScreen('home');
+      if (msg) showToast(msg);
+    }
+
+    window.handleLeaveRoom = async function() {
+      if (!currentRoomCode || !currentRoomData) return;
+      const code = currentRoomCode;
+      const data = currentRoomData;
+      try {
+        const players = { ...(data.players || {}) };
+        delete players[playerId];
+        const remainingHumans = Object.values(players).filter(p => !p.isBot);
+
+        if (remainingHumans.length === 0) {
+          await remove(ref(db, `rooms/${code}`));
+        } else {
+          const updates = { [`players/${playerId}`]: null };
+          if (data.hostId === playerId) {
+            updates.hostId = remainingHumans[0].id;
+          }
+          await update(ref(db, `rooms/${code}`), updates);
+        }
+      } catch (err) {
+        console.error("Leave error:", err);
+      } finally {
+        exitRoomLocally("You left the room.");
+      }
+    };
+
+    // Host Lobby Controls
+    const BOT_NAMES = ["Maya", "Jordan", "Sam", "Chloe", "Devon", "Priya", "Lucas"];
+    window.handleAddTestBot = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      const existing = Object.values(currentRoomData.players || {});
+      const botCount = existing.filter(p => p.isBot).length;
+      const botName = `${BOT_NAMES[botCount % BOT_NAMES.length]} (Bot)`;
+      const botId = `bot_${Date.now().toString(36)}_${botCount}`;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          [`players/${botId}`]: {
+            id: botId,
+            name: botName,
+            score: 0,
+            online: true,
+            isBot: true,
+            isSpectator: false,
+            joinedAt: Date.now()
+          }
+        });
+      } catch (err) {
+        handleFirebaseError(err, "Could not add bot.");
+      }
+    };
+
+    window.handleRemovePlayer = async function(targetId) {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          [`players/${targetId}`]: null
+        });
+      } catch (err) {
+        handleFirebaseError(err, "Could not remove player.");
+      }
+    };
+
+    window.updateRoomSetting = async function(key, value) {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          [`settings/${key}`]: value
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    // =========================================================================
+    // 6. RENDERING ROOM PHASES
+    // =========================================================================
+    function renderRoomState(data) {
+      const isHost = data.hostId === playerId;
+      const me = (data.players || {})[playerId];
+      if (!me) return;
+
+      document.querySelectorAll('.round-num').forEach(el => {
+        el.textContent = data.roundNumber || 1;
+      });
+
+      if (data.phase === 'lobby') {
+        clearInterval(timerInterval);
+        renderLobby(data, isHost);
+        showScreen('lobby');
+      } else if (data.phase === 'voting') {
+        clearInterval(timerInterval);
+        renderVoting(data, isHost, me);
+        showScreen('voting');
+      } else if (data.phase === 'discussion') {
+        renderDiscussion(data, isHost, me);
+        showScreen('discussion');
+      } else if (data.phase === 'accuse') {
+        clearInterval(timerInterval);
+        renderAccuse(data, isHost, me);
+        showScreen('accuse');
+      } else if (data.phase === 'reveal') {
+        clearInterval(timerInterval);
+        renderReveal(data, isHost);
+        showScreen('reveal');
+      }
+    }
+
+    function renderLobby(data, isHost) {
+      const players = Object.values(data.players || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+      document.getElementById('lobby-player-count').textContent = players.length;
+
+      const usedIds = data.usedIds || [];
+      document.getElementById('lobby-deck-left').textContent = Math.max(0, QUESTIONS_DECK.length - usedIds.length);
+      document.getElementById('btn-add-bot').classList.toggle('hidden', !isHost);
+
+      const listEl = document.getElementById('lobby-players-list');
+      listEl.innerHTML = players.map(p => {
+        const isPHost = p.id === data.hostId;
+        const isMe = p.id === playerId;
+        const isOnline = p.online !== false;
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-2xl bg-obsidian/70 border border-white/5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="relative w-9 h-9 rounded-xl ${isPHost ? 'bg-gold/20 text-gold border border-gold/35' : 'bg-elevated text-ink border border-white/10'} flex items-center justify-center font-bold text-xs flex-shrink-0">
+                ${escapeHtml(getInitials(p.name))}
+                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-obsidian ${isOnline ? 'bg-emerald' : 'bg-muted/40'}"></span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
+                  ${escapeHtml(p.name)}
+                  ${isMe ? '<span class="text-[10px] text-muted font-normal">(You)</span>' : ''}
+                </p>
+                <div class="flex items-center gap-2">
+                  ${isPHost ? '<span class="text-[10px] uppercase tracking-wider text-gold font-bold">👑 Host</span>' : ''}
+                  ${p.score > 0 ? `<span class="text-[10px] text-muted">${p.score} pts</span>` : ''}
+                </div>
+              </div>
+            </div>
+            ${isHost && !isMe ? `
+              <button onclick="handleRemovePlayer('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-crimson/85 hover:bg-crimson/15 transition">
+                Remove
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // Settings
+      const choices = data.settings?.choicesPerRound || 4;
+      const timer = data.settings?.timerMinutes ?? 3;
+      document.getElementById('settings-readonly-badge').classList.toggle('hidden', isHost);
+
+      document.querySelectorAll('.setting-btn-choices').forEach(btn => {
+        const val = Number(btn.dataset.settingChoices);
+        btn.disabled = !isHost;
+        btn.className = val === choices
+          ? 'setting-btn-choices px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-gold text-obsidian'
+          : 'setting-btn-choices px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-muted hover:text-ink';
+      });
+
+      document.querySelectorAll('.setting-btn-timer').forEach(btn => {
+        const val = Number(btn.dataset.settingTimer);
+        btn.disabled = !isHost;
+        btn.className = val === timer
+          ? 'setting-btn-timer px-2.5 py-1.5 rounded-lg text-xs font-bold transition bg-gold text-obsidian'
+          : 'setting-btn-timer px-2.5 py-1.5 rounded-lg text-xs font-bold transition text-muted hover:text-ink';
+      });
+
+      const startBtn = document.getElementById('btn-start-game');
+      const waitMsg = document.getElementById('lobby-waiting-msg');
+      startBtn.classList.toggle('hidden', !isHost);
+      waitMsg.classList.toggle('hidden', isHost);
+      startBtn.disabled = players.length < 3;
+      startBtn.textContent = players.length < 3 ? `Need 3+ Players (${players.length}/3)` : 'Start Game';
+    }
+
+    // --- Phase 1: Topic Voting ---
+    function renderVoting(data, isHost, me) {
+      const round = data.round || {};
+      const activeIds = round.activePlayerIds || [];
+      const onlineActiveIds = activeIds.filter(uid => (data.players || {})[uid]?.online !== false);
+      const votes = round.topicVotes || {};
+      const myVote = votes[playerId];
+      const votedCount = onlineActiveIds.filter(uid => votes[uid] !== undefined).length;
+      const totalVoters = onlineActiveIds.length;
+
+      document.getElementById('voting-progress-text').textContent = `${votedCount} / ${totalVoters} voted`;
+      const pct = totalVoters > 0 ? Math.round((votedCount / totalVoters) * 100) : 0;
+      document.getElementById('voting-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('voting-spectator-banner').classList.toggle('hidden', !me.isSpectator);
+      document.getElementById('voting-host-controls').classList.toggle('hidden', !isHost);
+
+      const tally = {};
+      Object.values(votes).forEach(qId => {
+        tally[qId] = (tally[qId] || 0) + 1;
+      });
+
+      const container = document.getElementById('voting-cards-container');
+      container.innerHTML = (round.candidateIds || []).map(qId => {
+        const q = QUESTIONS_DECK.find(item => item.id === qId);
+        if (!q) return '';
+        const count = tally[qId] || 0;
+        const isSelected = myVote === qId;
+        return `
+          <button
+            onclick="handleCastTopicVote(${qId})"
+            ${me.isSpectator ? 'disabled' : ''}
+            class="w-full text-left p-4 rounded-2xl transition-all border ${
+              isSelected
+                ? 'bg-gold/15 border-gold shadow-lg shadow-gold/10'
+                : 'glass-card border-white/10 hover:border-white/25'
+            } ${me.isSpectator ? 'opacity-70 cursor-default' : 'active:scale-[0.98]'}"
+          >
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full ${
+                isSelected ? 'bg-gold text-obsidian' : 'bg-white/10 text-muted'
+              }">
+                ${escapeHtml(q.category)}
+              </span>
+              <span class="text-xs font-bold ${isSelected ? 'text-gold' : 'text-muted'}">
+                ${count} ${count === 1 ? 'vote' : 'votes'}
+              </span>
+            </div>
+            <p class="text-sm sm:text-base font-medium text-ink leading-snug">${escapeHtml(q.text)}</p>
+          </button>
+        `;
+      }).join('');
+
+      // Auto-advance once all online active players have voted
+      if (isHost && totalVoters > 0 && votedCount >= totalVoters) {
+        handleLockTopicNow();
+      }
+    }
+
+    // --- Phase 2: Secret Role & Debate ---
+    function renderDiscussion(data, isHost, me) {
+      const round = data.round || {};
+      const q = QUESTIONS_DECK.find(item => item.id === round.winningQuestionId);
+      if (q) {
+        document.getElementById('discussion-category').textContent = q.category;
+        document.getElementById('discussion-question').textContent = q.text;
+      }
+
+      const roleWrapper = document.getElementById('role-card-wrapper');
+      const specNote = document.getElementById('discussion-spectator-note');
+
+      if (me.isSpectator) {
+        roleWrapper.classList.add('hidden');
+        specNote.classList.remove('hidden');
+      } else {
+        roleWrapper.classList.remove('hidden');
+        specNote.classList.add('hidden');
+
+        const isLiar = round.liarId === playerId;
+        const backEl = document.getElementById('role-card-back');
+        const badgeEl = document.getElementById('role-badge');
+        const titleEl = document.getElementById('role-title');
+        const descEl = document.getElementById('role-desc');
+
+        if (isLiar) {
+          backEl.className = 'flip-card-face flip-card-back p-6 flex flex-col items-center justify-center text-center border-2 border-crimson bg-gradient-to-b from-crimson/25 to-elevated';
+          badgeEl.className = 'text-[11px] font-bold uppercase tracking-[0.25em] px-3 py-1 rounded-full mb-2 bg-crimson text-white';
+          badgeEl.textContent = 'DECEIVE';
+          titleEl.className = 'font-serif text-2xl font-bold mb-2 text-crimson';
+          titleEl.textContent = 'THE LIAR';
+          descEl.textContent = "Argue the opposite of what you truly believe — blend in and don't get caught.";
+        } else {
+          backEl.className = 'flip-card-face flip-card-back p-6 flex flex-col items-center justify-center text-center border-2 border-gold bg-gradient-to-b from-gold/20 to-elevated';
+          badgeEl.className = 'text-[11px] font-bold uppercase tracking-[0.25em] px-3 py-1 rounded-full mb-2 bg-gold text-obsidian';
+          badgeEl.textContent = 'HONESTY';
+          titleEl.className = 'font-serif text-2xl font-bold mb-2 text-gold';
+          titleEl.textContent = 'TRUTH';
+          descEl.textContent = "Tell the honest truth. Share your real opinion and spot who's faking it.";
+        }
+      }
+
+      // Synced Countdown Timer with Host Play/Pause/Reset
+      const timerMins = data.settings?.timerMinutes ?? 3;
+      const timerWrapper = document.getElementById('discussion-timer-wrapper');
+      const timerBox = document.getElementById('discussion-timer-box');
+      const hostTimerBtns = document.getElementById('timer-host-btns');
+      const toggleBtn = document.getElementById('btn-timer-toggle');
+
+      clearInterval(timerInterval);
+      if (timerMins > 0) {
+        timerWrapper.classList.remove('hidden');
+        hostTimerBtns.classList.toggle('hidden', !isHost);
+        const isPaused = Boolean(round.timerPaused);
+        toggleBtn.textContent = isPaused ? '▶' : '⏸';
+
+        const formatMs = (ms) => {
+          const sec = Math.max(0, Math.ceil(ms / 1000));
+          const m = Math.floor(sec / 60);
+          const s = sec % 60;
+          timerBox.textContent = sec === 0 ? 'TIME UP' : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          timerBox.classList.toggle('timer-urgent', sec > 0 && sec <= 30 && !isPaused);
+        };
+
+        if (isPaused) {
+          formatMs(round.timerRemainingMs ?? timerMins * 60 * 1000);
+        } else if (round.timerEndAt) {
+          const tick = () => {
+            const rem = Math.max(0, round.timerEndAt - Date.now());
+            formatMs(rem);
+            if (rem <= 0) clearInterval(timerInterval);
+          };
+          tick();
+          timerInterval = setInterval(tick, 400);
+        }
+      } else {
+        timerWrapper.classList.add('hidden');
+      }
+
+      document.getElementById('discussion-host-controls').classList.toggle('hidden', !isHost);
+    }
+
+    // Secret Card Peek (Lock-safe pointer events + accessibility toggle)
+    window.startPeek = function(e) {
+      if (isPeekLocked) return;
+      if (e && e.preventDefault) e.preventDefault();
+      document.getElementById('role-card-inner').classList.add('is-flipped');
+    };
+    window.endPeek = function(e) {
+      if (isPeekLocked) return;
+      document.getElementById('role-card-inner').classList.remove('is-flipped');
+    };
+    window.togglePeekLock = function() {
+      isPeekLocked = !isPeekLocked;
+      document.getElementById('role-card-inner').classList.toggle('is-flipped', isPeekLocked);
+      document.getElementById('toggle-peek-label').textContent = isPeekLocked ? 'Tap to hide card' : 'Tap to toggle card open';
+    };
+
+    // --- Phase 3: Accuse the Liar ---
+    function renderAccuse(data, isHost, me) {
+      const round = data.round || {};
+      const q = QUESTIONS_DECK.find(item => item.id === round.winningQuestionId);
+      document.getElementById('accuse-question-ref').textContent = q ? q.text : '';
+
+      const activeIds = round.activePlayerIds || [];
+      const onlineActiveIds = activeIds.filter(uid => (data.players || {})[uid]?.online !== false);
+      const accusations = round.accusations || {};
+      const myLockedVote = accusations[playerId];
+      const votedCount = onlineActiveIds.filter(uid => accusations[uid] !== undefined).length;
+
+      document.getElementById('accuse-progress-text').textContent = `${votedCount} / ${onlineActiveIds.length} voted`;
+      document.getElementById('accuse-host-controls').classList.toggle('hidden', !isHost);
+
+      const currentPick = myLockedVote || selectedAccusationDraft;
+      const lockBtn = document.getElementById('btn-lock-accusation');
+      if (me.isSpectator) {
+        lockBtn.classList.add('hidden');
+      } else {
+        lockBtn.classList.remove('hidden');
+        lockBtn.disabled = !currentPick || Boolean(myLockedVote);
+        lockBtn.textContent = myLockedVote ? 'Accusation Locked ✓' : 'Lock In Accusation';
+      }
+
+      // Show only OTHER players (cannot accuse self)
+      const otherIds = activeIds.filter(uid => uid !== playerId);
+      const container = document.getElementById('accuse-players-container');
+      container.innerHTML = otherIds.map(uid => {
+        const p = (data.players || {})[uid];
+        if (!p) return '';
+        const isPicked = currentPick === uid;
+        const disabled = me.isSpectator || Boolean(myLockedVote);
+        return `
+          <button
+            onclick="handleSelectAccusation('${uid}')"
+            ${disabled ? 'disabled' : ''}
+            class="w-full flex items-center justify-between p-4 rounded-2xl border transition-all ${
+              isPicked
+                ? 'bg-crimson/20 border-crimson text-ink shadow-lg shadow-crimson/15'
+                : 'glass-card border-white/10 text-ink'
+            } ${disabled && !isPicked ? 'opacity-45 cursor-not-allowed' : 'hover:border-crimson/50 active:scale-[0.98]'}"
+          >
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl ${isPicked ? 'bg-crimson text-white' : 'bg-obsidian text-ink border border-white/10'} flex items-center justify-center font-bold text-xs">
+                ${escapeHtml(getInitials(p.name))}
+              </div>
+              <span class="font-semibold text-base">${escapeHtml(p.name)}</span>
+            </div>
+            ${isPicked ? `<span class="text-xs font-bold uppercase tracking-wider text-crimson">${myLockedVote ? 'Locked' : 'Selected'}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      // Auto-advance to Reveal once all online active players have locked in
+      if (isHost && onlineActiveIds.length > 0 && votedCount >= onlineActiveIds.length) {
+        handleRevealNow();
+      }
+    }
+
+    // --- Phase 4: Reveal & Leaderboard ---
+    function renderReveal(data, isHost) {
+      const round = data.round || {};
+      const playersMap = data.players || {};
+      const liar = playersMap[round.liarId];
+      document.getElementById('reveal-liar-name').textContent = liar ? liar.name : 'Unknown';
+      document.getElementById('reveal-outcome-summary').textContent = round.outcomeSummary || '';
+
+      const accusations = round.accusations || {};
+      const deltas = round.roundDeltas || {};
+
+      // Full accusation breakdown with green checkmarks / red X
+      const accList = document.getElementById('reveal-accusations-list');
+      accList.innerHTML = (round.activePlayerIds || []).map(uid => {
+        const voter = playersMap[uid];
+        const targetId = accusations[uid];
+        const target = targetId ? playersMap[targetId] : null;
+        const isLiarVoter = uid === round.liarId;
+        const isCorrect = !isLiarVoter && targetId === round.liarId;
+
+        let badgeHtml = '';
+        if (isLiarVoter) {
+          badgeHtml = `<span class="text-crimson font-bold">LIAR</span>`;
+        } else if (!target) {
+          badgeHtml = `<span class="text-muted">No vote</span>`;
+        } else if (isCorrect) {
+          badgeHtml = `<span class="text-emerald font-bold">✓ Caught (+1)</span>`;
+        } else {
+          badgeHtml = `<span class="text-crimson/85 font-semibold">✕ Missed</span>`;
+        }
+
+        return `
+          <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0 gap-2">
+            <div class="min-w-0">
+              <span class="text-ink font-semibold">${escapeHtml(voter ? voter.name : 'Player')}</span>
+              <span class="text-xs text-muted ml-1.5">${target ? `→ ${escapeHtml(target.name)}` : ''}</span>
+            </div>
+            <div class="text-xs flex-shrink-0">${badgeHtml}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Sorted Leaderboard
+      const players = Object.values(playersMap).sort((a, b) => (b.score || 0) - (a.score || 0));
+      const lbEl = document.getElementById('reveal-leaderboard-list');
+      lbEl.innerHTML = players.map((p, idx) => {
+        const delta = deltas[p.id] || 0;
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-obsidian/70 border border-white/5">
+            <div class="flex items-center gap-3">
+              <span class="w-5 text-center font-mono text-xs font-bold ${idx === 0 ? 'text-gold' : 'text-muted'}">#${idx + 1}</span>
+              <span class="text-sm font-semibold text-ink">${escapeHtml(p.name)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              ${delta > 0 ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald/15 text-emerald">+${delta}</span>` : ''}
+              <span class="text-sm font-bold text-gold">${p.score || 0} pts</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('reveal-host-controls').classList.toggle('hidden', !isHost);
+      document.getElementById('reveal-waiting-msg').classList.toggle('hidden', isHost);
+
+      const usedCount = (data.usedIds || []).length;
+      const nextBtn = document.getElementById('btn-next-round');
+      nextBtn.textContent = usedCount >= QUESTIONS_DECK.length ? 'Reset Deck & Next Round' : 'Next Round';
+    }
+
+    // =========================================================================
+    // 7. GAMEPLAY ACTIONS & SCORING
+    // =========================================================================
+    function pickUnusedPromptIds(usedIds, count) {
+      let used = [...(usedIds || [])];
+      let pool = QUESTIONS_DECK.map(q => q.id).filter(id => !used.includes(id));
+      if (pool.length < count) {
+        used = [];
+        pool = QUESTIONS_DECK.map(q => q.id);
+      }
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const chosen = pool.slice(0, count);
+      return { chosen, updatedUsed: [...used, ...chosen] };
+    }
+
+    async function startNewRound(isFirst) {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+
+      const updatedPlayers = {};
+      const activePlayerIds = [];
+      Object.values(currentRoomData.players || {}).forEach(p => {
+        updatedPlayers[p.id] = { ...p, isSpectator: false };
+        activePlayerIds.push(p.id);
+      });
+
+      const choices = currentRoomData.settings?.choicesPerRound || 4;
+      const { chosen, updatedUsed } = pickUnusedPromptIds(currentRoomData.usedIds, choices);
+
+      // Reset local UI states
+      isPeekLocked = false;
+      selectedAccusationDraft = null;
+      document.getElementById('role-card-inner')?.classList.remove('is-flipped');
+
+      // Bots auto-vote on topics
+      const botVotes = {};
+      activePlayerIds.forEach(uid => {
+        if (updatedPlayers[uid]?.isBot) {
+          botVotes[uid] = chosen[Math.floor(Math.random() * chosen.length)];
+        }
+      });
+
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          phase: 'voting',
+          roundNumber: isFirst ? 1 : (currentRoomData.roundNumber || 0) + 1,
+          players: updatedPlayers,
+          usedIds: updatedUsed,
+          round: {
+            activePlayerIds,
+            candidateIds: chosen,
+            topicVotes: botVotes,
+            winningQuestionId: null,
+            liarId: null,
+            timerEndAt: null,
+            timerPaused: false,
+            timerRemainingMs: null,
+            accusations: {},
+            roundDeltas: {},
+            scoredRound: false,
+            outcomeSummary: ''
+          }
+        });
+      } catch (err) {
+        handleFirebaseError(err, "Could not start round.");
+      }
+    }
+
+    window.handleStartGame = () => startNewRound(true);
+    window.handleNextRound = () => startNewRound(false);
+
+    window.handleResetDeck = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), { usedIds: [] });
+        showToast("All 100 prompts reshuffled!");
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    window.handleRerollTopics = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId || currentRoomData.phase !== 'voting') return;
+      const choices = currentRoomData.settings?.choicesPerRound || 4;
+      const { chosen, updatedUsed } = pickUnusedPromptIds(currentRoomData.usedIds, choices);
+      const activeIds = currentRoomData.round?.activePlayerIds || [];
+      const botVotes = {};
+      activeIds.forEach(uid => {
+        if ((currentRoomData.players || {})[uid]?.isBot) {
+          botVotes[uid] = chosen[Math.floor(Math.random() * chosen.length)];
+        }
+      });
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          usedIds: updatedUsed,
+          'round/candidateIds': chosen,
+          'round/topicVotes': botVotes
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    window.handleCastTopicVote = async function(qId) {
+      if (!currentRoomData || currentRoomData.phase !== 'voting') return;
+      if ((currentRoomData.players || {})[playerId]?.isSpectator) return;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          [`round/topicVotes/${playerId}`]: qId
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    let lockingTopicGuard = false;
+    window.handleLockTopicNow = async function() {
+      if (lockingTopicGuard || !currentRoomData || currentRoomData.hostId !== playerId) return;
+      if (currentRoomData.phase !== 'voting') return;
+      lockingTopicGuard = true;
+
+      try {
+        const round = currentRoomData.round || {};
+        const candidates = round.candidateIds || [];
+        const votes = round.topicVotes || {};
+
+        const tally = {};
+        candidates.forEach(id => tally[id] = 0);
+        Object.values(votes).forEach(id => {
+          if (tally[id] !== undefined) tally[id]++;
+        });
+
+        let maxVotes = -1;
+        let top = [];
+        candidates.forEach(id => {
+          if (tally[id] > maxVotes) {
+            maxVotes = tally[id];
+            top = [id];
+          } else if (tally[id] === maxVotes) {
+            top.push(id);
+          }
+        });
+        const winningQuestionId = top[Math.floor(Math.random() * top.length)];
+
+        // Pick 1 random Liar (avoiding repeat when 3+ players)
+        const activeIds = round.activePlayerIds || [];
+        let pool = activeIds;
+        if (activeIds.length >= 3 && currentRoomData.lastLiarId) {
+          pool = activeIds.filter(id => id !== currentRoomData.lastLiarId);
+        }
+        const liarId = pool[Math.floor(Math.random() * pool.length)];
+
+        const timerMins = currentRoomData.settings?.timerMinutes ?? 3;
+        const timerEndAt = timerMins > 0 ? Date.now() + timerMins * 60 * 1000 : null;
+
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          phase: 'discussion',
+          lastLiarId: liarId,
+          'round/winningQuestionId': winningQuestionId,
+          'round/liarId': liarId,
+          'round/timerEndAt': timerEndAt,
+          'round/timerPaused': false,
+          'round/timerRemainingMs': timerMins > 0 ? timerMins * 60 * 1000 : null
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      } finally {
+        setTimeout(() => { lockingTopicGuard = false; }, 900);
+      }
+    };
+
+    // Host Timer Controls
+    window.handleToggleTimer = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      const round = currentRoomData.round || {};
+      const isPaused = Boolean(round.timerPaused);
+      if (isPaused) {
+        const rem = round.timerRemainingMs ?? (currentRoomData.settings?.timerMinutes || 3) * 60 * 1000;
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          'round/timerPaused': false,
+          'round/timerEndAt': Date.now() + rem
+        });
+      } else {
+        const rem = Math.max(0, (round.timerEndAt || Date.now()) - Date.now());
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          'round/timerPaused': true,
+          'round/timerRemainingMs': rem
+        });
+      }
+    };
+
+    window.handleResetTimer = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      const mins = currentRoomData.settings?.timerMinutes || 3;
+      const ms = mins * 60 * 1000;
+      await update(ref(db, `rooms/${currentRoomCode}`), {
+        'round/timerPaused': false,
+        'round/timerEndAt': Date.now() + ms,
+        'round/timerRemainingMs': ms
+      });
+    };
+
+    window.handleStartAccusations = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      selectedAccusationDraft = null;
+
+      // Bots auto-accuse another random player
+      const activeIds = currentRoomData.round?.activePlayerIds || [];
+      const botAccusations = {};
+      activeIds.forEach(uid => {
+        if ((currentRoomData.players || {})[uid]?.isBot) {
+          const others = activeIds.filter(id => id !== uid);
+          if (others.length > 0) {
+            botAccusations[uid] = others[Math.floor(Math.random() * others.length)];
+          }
+        }
+      });
+
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          phase: 'accuse',
+          'round/accusations': botAccusations
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    window.handleSelectAccusation = function(targetId) {
+      if (targetId === playerId) return;
+      selectedAccusationDraft = targetId;
+      renderAccuse(currentRoomData, currentRoomData.hostId === playerId, (currentRoomData.players || {})[playerId]);
+    };
+
+    window.handleLockAccusation = async function() {
+      if (!selectedAccusationDraft || !currentRoomData || currentRoomData.phase !== 'accuse') return;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          [`round/accusations/${playerId}`]: selectedAccusationDraft
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    let revealingGuard = false;
+    window.handleRevealNow = async function() {
+      if (revealingGuard || !currentRoomData || currentRoomData.hostId !== playerId) return;
+      if (currentRoomData.phase !== 'accuse') return;
+      const round = currentRoomData.round || {};
+      if (round.scoredRound) return; // Guard against double-counting
+      revealingGuard = true;
+
+      try {
+        const activeIds = round.activePlayerIds || [];
+        const liarId = round.liarId;
+        const accusations = round.accusations || {};
+        const truthTellers = activeIds.filter(id => id !== liarId);
+
+        let correctGuesses = 0;
+        const roundDeltas = {};
+        const updatedPlayers = JSON.parse(JSON.stringify(currentRoomData.players || {}));
+
+        truthTellers.forEach(uid => {
+          if (accusations[uid] === liarId) {
+            correctGuesses++;
+            roundDeltas[uid] = 1;
+            if (updatedPlayers[uid]) {
+              updatedPlayers[uid].score = (updatedPlayers[uid].score || 0) + 1;
+            }
+          }
+        });
+
+        let liarPts = 0;
+        let outcomeSummary = '';
+        if (correctGuesses === 0 && truthTellers.length > 0) {
+          liarPts = 3;
+          outcomeSummary = `Total deception! Nobody caught the Liar (+3 pts to the Liar).`;
+        } else if (correctGuesses < truthTellers.length / 2) {
+          liarPts = 2;
+          outcomeSummary = `Fewer than half spotted the Liar (+2 pts to the Liar).`;
+        } else {
+          outcomeSummary = `Busted! ${correctGuesses} of ${truthTellers.length} truth-tellers caught the Liar (+1 pt each).`;
+        }
+
+        if (liarPts > 0 && updatedPlayers[liarId]) {
+          roundDeltas[liarId] = liarPts;
+          updatedPlayers[liarId].score = (updatedPlayers[liarId].score || 0) + liarPts;
+        }
+
+        await update(ref(db, `rooms/${currentRoomCode}`), {
+          phase: 'reveal',
+          players: updatedPlayers,
+          'round/roundDeltas': roundDeltas,
+          'round/scoredRound': true,
+          'round/outcomeSummary': outcomeSummary
+        });
+      } catch (err) {
+        handleFirebaseError(err);
+      } finally {
+        setTimeout(() => { revealingGuard = false; }, 900);
+      }
+    };
+
+    window.handleBackToLobby = async function() {
+      if (!currentRoomData || currentRoomData.hostId !== playerId) return;
+      try {
+        await update(ref(db, `rooms/${currentRoomCode}`), { phase: 'lobby' });
+      } catch (err) {
+        handleFirebaseError(err);
+      }
+    };
+
+    // =========================================================================
+    // 8. BROWSE 100 PROMPTS MODAL
+    // =========================================================================
+    window.openDeckModal = function() {
+      document.getElementById('modal-deck').classList.remove('hidden');
+      const usedCount = (currentRoomData?.usedIds || []).length;
+      document.getElementById('deck-modal-subtitle').textContent = currentRoomData
+        ? `${QUESTIONS_DECK.length - usedCount} of ${QUESTIONS_DECK.length} prompts unused in this room`
+        : `${QUESTIONS_DECK.length} contentious conversation starters`;
+      renderDeckModal();
+    };
+    window.closeDeckModal = () => document.getElementById('modal-deck').classList.add('hidden');
+    window.setDeckFilter = (cat) => { activeDeckFilter = cat; renderDeckModal(); };
+
+    window.renderDeckModal = function() {
+      const categories = ['All', ...new Set(QUESTIONS_DECK.map(q => q.category))];
+      document.getElementById('deck-category-pills').innerHTML = categories.map(cat => `
+        <button onclick="setDeckFilter('${cat}')" class="whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold transition ${
+          activeDeckFilter === cat ? 'bg-gold text-obsidian' : 'bg-white/5 text-muted hover:text-ink'
+        }">${escapeHtml(cat)}</button>
+      `).join('');
+
+      const query = (document.getElementById('deck-search-input')?.value || '').trim().toLowerCase();
+      const usedIds = currentRoomData?.usedIds || [];
+      const filtered = QUESTIONS_DECK.filter(q => {
+        const matchCat = activeDeckFilter === 'All' || q.category === activeDeckFilter;
+        const matchSearch = !query || q.text.toLowerCase().includes(query) || q.category.toLowerCase().includes(query);
+        return matchCat && matchSearch;
+      });
+
+      document.getElementById('deck-list-container').innerHTML = filtered.length
+        ? filtered.map(q => {
+            const isUsed = usedIds.includes(q.id);
+            return `
+              <div class="p-3.5 rounded-2xl bg-obsidian/80 border border-white/5 ${isUsed ? 'opacity-45' : ''}">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[10px] uppercase tracking-wider font-bold text-gold/90">${escapeHtml(q.category)}</span>
+                  ${isUsed ? '<span class="text-[10px] uppercase tracking-wider text-muted">Used</span>' : ''}
+                </div>
+                <p class="text-sm text-ink/90 leading-snug">${escapeHtml(q.text)}</p>
+              </div>
+            `;
+          }).join('')
+        : `<p class="text-center text-sm text-muted py-8">No prompts match your search.</p>`;
+    };
+
+    // =========================================================================
+    // 9. BOOTSTRAP (?room=XXXX & AUTO-RECONNECT)
+    // =========================================================================
+    async function boot() {
+      const savedName = localStorage.getItem('confessions_player_name');
+      if (savedName) {
+        document.getElementById('input-name').value = savedName;
+      }
+
+      // Check URL invite link (?room=XXXX)
+      const params = new URLSearchParams(window.location.search);
+      const inviteRoom = (params.get('room') || '').trim().toUpperCase();
+      if (inviteRoom.length === 4) {
+        document.getElementById('input-room-code').value = inviteRoom;
+        showScreen('home');
+        document.getElementById('input-name').focus();
+        showToast(`Joining room ${inviteRoom} — enter your name!`);
+        return;
+      }
+
+      // Auto-reconnect if player refreshed/locked phone in an active room
+      const lastRoom = localStorage.getItem('confessions_room_code');
+      if (lastRoom) {
+        try {
+          const snap = await get(ref(db, `rooms/${lastRoom}`));
+          if (snap.exists() && snap.val().players && snap.val().players[playerId]) {
+            subscribeToRoom(lastRoom);
+            return;
+          }
+        } catch (err) {
+          handleFirebaseError(err);
+        }
+        localStorage.removeItem('confessions_room_code');
+      }
+
+      showScreen('home');
+    }
+
+    window.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
